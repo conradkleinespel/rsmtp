@@ -1,6 +1,7 @@
 extern crate rsmtp;
 
 use rsmtp::server::commands::helo::get as get_helo_command;
+use rsmtp::server::commands::HandlerError;
 use rsmtp::server::commands::HeloHandler;
 use rsmtp::server::commands::HeloSeen;
 use rsmtp::server::Server;
@@ -28,7 +29,7 @@ impl HeloSeen for Container {
 }
 
 impl HeloHandler for Container {
-    fn handle_domain(&mut self, domain: &str) -> Result<(), ()> {
+    fn handle_domain(&mut self, domain: &str) -> Result<(), HandlerError> {
         println!("Got a client from domain: {:?}", domain);
         Ok(())
     }
@@ -46,7 +47,10 @@ fn main() {
     server.add_extension("STARTTLS");
     server.add_extension("BDAT");
 
-    if let Err(_) = server.listen(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), 2525) {
+    if server
+        .listen(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), 2525)
+        .is_err()
+    {
         println!("Error.");
     }
 }

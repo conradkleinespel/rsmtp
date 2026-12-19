@@ -26,6 +26,10 @@ pub mod ehlo;
 /// The RCPT command.
 pub mod rcpt;
 
+/// Error returned by a command handler when it rejects a value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HandlerError;
+
 /// Allows commands to get access to information about the state of the
 /// current transaction.
 pub trait HeloSeen {
@@ -39,7 +43,7 @@ pub trait HeloSeen {
 /// Methods needed by the MAIL/RCPT command to read the current state.
 pub trait HeloHandler {
     /// Handles the domain passed to the HELO/EHLO command.
-    fn handle_domain(&mut self, domain: &str) -> Result<(), ()>;
+    fn handle_domain(&mut self, domain: &str) -> Result<(), HandlerError>;
 }
 
 /// Methods needed by the MAIL command to read the current state.
@@ -48,11 +52,11 @@ pub trait MailHandler {
     ///
     /// This will be `None` when the argument to MAIL is `<>`. This can happen
     /// when a server receives a delivery failure notification.
-    fn handle_sender_address(&mut self, mailbox: Option<Mailbox>) -> Result<(), ()>;
+    fn handle_sender_address(&mut self, mailbox: Option<Mailbox>) -> Result<(), HandlerError>;
 }
 
 /// Methods needed by the RCPT command to read the current state.
 pub trait RcptHandler {
     /// Handles the email address passed to the RCPT command.
-    fn handle_receiver_address(&mut self, mailbox: Mailbox) -> Result<(), ()>;
+    fn handle_receiver_address(&mut self, mailbox: Mailbox) -> Result<(), HandlerError>;
 }

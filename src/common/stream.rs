@@ -24,7 +24,7 @@ use std::io::Error as IoError;
 use std::io::Result as IoResult;
 use std::io::{ErrorKind, Read, Write};
 #[cfg(test)]
-use std::iter::{repeat, FromIterator};
+use std::iter::{repeat_n, FromIterator};
 use std::ops::{IndexMut, RangeFrom};
 use std::vec::Vec;
 
@@ -80,9 +80,8 @@ enum CRLFState {
 // Find the position of the first `<CRLF>` in a buffer.
 fn position_crlf(buf: &[u8]) -> Option<usize> {
     let mut state = CRLFState::Cr;
-    let mut index = 0;
 
-    for byte in buf.iter() {
+    for (index, byte) in buf.iter().enumerate() {
         match state {
             CRLFState::Cr => {
                 if byte == &13 {
@@ -96,7 +95,6 @@ fn position_crlf(buf: &[u8]) -> Option<usize> {
                 }
             }
         }
-        index += 1;
     }
 
     None
@@ -107,12 +105,12 @@ impl<S: Read> InputStream<S> {
     pub fn new(inner: S, max_line_size: usize, debug: bool) -> InputStream<S> {
         InputStream {
             stream: inner,
-            max_line_size: max_line_size,
+            max_line_size,
             // TODO: make line reading work even with a buffer smaller than the maximum line size.
             // Currently, this will not work because we only fill the buffer once per line, assuming
             // that the buffer is large enough.
             buf: Vec::with_capacity(max_line_size),
-            debug: debug,
+            debug,
             last_crlf: None,
         }
     }
@@ -120,12 +118,9 @@ impl<S: Read> InputStream<S> {
     /// Remove the previous line from the buffer when reading a new line.
     pub fn move_buf(&mut self) {
         // Remove the last line, since we've used it already by now.
-        match self.last_crlf {
-            Some(p) => {
-                self.buf = self.buf[p + 2..].to_vec();
-                self.buf.reserve(self.max_line_size);
-            }
-            _ => {}
+        if let Some(p) = self.last_crlf {
+            self.buf = self.buf[p + 2..].to_vec();
+            self.buf.reserve(self.max_line_size);
         }
 
         self.last_crlf = None;
@@ -196,7 +191,7 @@ impl<S: Read> InputStream<S> {
         // If we read a line, we'll say so in the console, if debug mode is on.
         if let Ok(bytes) = read_line {
             if self.debug {
-                println!("rsmtp: imsg: {}", String::from_utf8_lossy(bytes.as_ref()));
+                println!("rsmtp: imsg: {}", String::from_utf8_lossy(bytes));
             }
         }
 
@@ -217,7 +212,7 @@ impl<S: Write> OutputStream<S> {
     pub fn new(inner: S, debug: bool) -> OutputStream<S> {
         OutputStream {
             stream: inner,
-            debug: debug,
+            debug,
         }
     }
 
@@ -289,7 +284,6 @@ fn test_limits() {
 fn test_read_line() {
     let mut file: File;
     let mut stream: InputStream<File>;
-    let expected: String;
 
     file = OpenOptions::new()
         .read(true)
@@ -318,9 +312,7 @@ fn test_read_line() {
         .unwrap();
     stream = InputStream::new(file, MIN_ALLOWED_LINE_SIZE, false);
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref())
-            .to_owned()
-            .as_ref(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).as_ref(),
         "hello world!"
     );
     assert!(!stream.read_line().is_ok());
@@ -331,9 +323,7 @@ fn test_read_line() {
         .unwrap();
     stream = InputStream::new(file, MIN_ALLOWED_LINE_SIZE, false);
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref())
-            .to_owned()
-            .as_ref(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).as_ref(),
         "hello world!"
     );
     assert!(!stream.read_line().is_ok());
@@ -344,59 +334,55 @@ fn test_read_line() {
         .unwrap();
     stream = InputStream::new(file, MIN_ALLOWED_LINE_SIZE, false);
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref())
-            .to_owned()
-            .as_ref(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).as_ref(),
         "hello world!"
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref())
-            .to_owned()
-            .as_ref(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).as_ref(),
         "bye bye world!"
     );
     assert!(!stream.read_line().is_ok());
 
-    expected = String::from_iter(repeat('x').take(62));
+    let expected = String::from_iter(repeat_n('x', 62));
     file = OpenOptions::new()
         .read(true)
         .open("tests/stream/xlines1")
         .unwrap();
     stream = InputStream::new(file, MIN_ALLOWED_LINE_SIZE, false);
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert_eq!(
-        String::from_utf8_lossy(stream.read_line().unwrap().as_ref()).to_owned(),
+        String::from_utf8_lossy(stream.read_line().unwrap()).into_owned(),
         expected
     );
     assert!(!stream.read_line().is_ok());

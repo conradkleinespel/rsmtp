@@ -145,7 +145,7 @@ impl<CT, ST> Command<CT, ST> {
         self.start = Some(start.to_owned());
     }
 
-    fn last_middleware<'a>(prev: &'a mut NextMiddleware<CT, ST>) -> &'a mut NextMiddleware<CT, ST> {
+    fn last_middleware(prev: &mut NextMiddleware<CT, ST>) -> &mut NextMiddleware<CT, ST> {
         match *prev.next {
             None => prev,
             Some(ref mut next) => Command::last_middleware(next),
@@ -156,7 +156,7 @@ impl<CT, ST> Command<CT, ST> {
     pub fn middleware(&mut self, callback: MiddlewareFn<CT, ST>) {
         // The upcoming item in the middleware chain.
         let next = Some(NextMiddleware {
-            callback: callback,
+            callback,
             next: Box::new(None),
         });
 
@@ -166,10 +166,15 @@ impl<CT, ST> Command<CT, ST> {
                 self.front_middleware = next;
             }
             Some(_) => {
-                Command::last_middleware(self.front_middleware.as_mut().unwrap()).next =
-                    Box::new(next);
+                *Command::last_middleware(self.front_middleware.as_mut().unwrap()).next = next;
             }
         }
+    }
+}
+
+impl<CT, ST> Default for Command<CT, ST> {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -242,7 +247,7 @@ impl<CT: 'static + Send + Sync + Clone> Server<CT> {
                 commands: Vec::with_capacity(16),
                 extensions: Vec::with_capacity(16),
             },
-            container: container,
+            container,
         }
     }
 
@@ -386,7 +391,7 @@ impl<CT: 'static + Send + Sync + Clone> Server<CT> {
 
     /// Start the SMTP server on the given address and port.
     pub fn listen(&mut self, ip: IpAddr, port: u16) -> ServerResult<()> {
-        if self.config.hostname.len() == 0 {
+        if self.config.hostname.is_empty() {
             self.config.hostname = self.get_hostname_from_system()?;
         }
 

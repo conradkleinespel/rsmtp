@@ -17,7 +17,7 @@
 use super::utils;
 use std::borrow::ToOwned;
 #[cfg(test)]
-use std::iter::{repeat, FromIterator};
+use std::iter::{repeat_n, FromIterator};
 use std::net::IpAddr;
 #[cfg(test)]
 use std::net::{Ipv4Addr, Ipv6Addr};
@@ -215,8 +215,8 @@ impl Mailbox {
                 }
             }
             Ok(Mailbox {
-                local_part: local_part,
-                foreign_part: foreign_part,
+                local_part,
+                foreign_part,
             })
         }
     }
@@ -224,10 +224,10 @@ impl Mailbox {
 
 #[test]
 fn test_mailbox() {
-    let mut s = String::from_iter(repeat('a').take(MAX_MAILBOX_LOCAL_PART_LEN));
+    let mut s = String::from_iter(repeat_n('a', MAX_MAILBOX_LOCAL_PART_LEN));
     s.push_str("@t.com");
     assert!(Mailbox::parse(s.as_str()).is_ok());
-    let mut s = String::from_iter(repeat('a').take(MAX_MAILBOX_LOCAL_PART_LEN + 1));
+    let mut s = String::from_iter(repeat_n('a', MAX_MAILBOX_LOCAL_PART_LEN + 1));
     s.push_str("@t.com");
     assert_eq!(
         Err(MailboxParseError::LocalPartTooLong),
@@ -254,19 +254,19 @@ fn test_mailbox() {
     assert_eq!(
         Err(MailboxParseError::TooLong),
         Mailbox::parse(
-            ("rust@".to_owned() + String::from_iter(repeat('a').take(MAX_DOMAIN_LEN)).as_str())
+            ("rust@".to_owned() + String::from_iter(repeat_n('a', MAX_DOMAIN_LEN)).as_str())
                 .as_str()
         )
     );
     assert_eq!(
         Err(MailboxParseError::DomainTooLong),
         Mailbox::parse(
-            ("rust@".to_owned() + String::from_iter(repeat('a').take(MAX_DOMAIN_LEN + 1)).as_ref())
+            ("rust@".to_owned() + String::from_iter(repeat_n('a', MAX_DOMAIN_LEN + 1)).as_ref())
                 .as_str()
         )
     );
     assert!(Mailbox::parse(
-        ("rust@".to_owned() + String::from_iter(repeat('a').take(MAX_MAILBOX_LEN - 5)).as_str())
+        ("rust@".to_owned() + String::from_iter(repeat_n('a', MAX_MAILBOX_LEN - 5)).as_str())
             .as_str()
     )
     .is_ok());
@@ -274,7 +274,7 @@ fn test_mailbox() {
         Err(MailboxParseError::TooLong),
         Mailbox::parse(
             ("rust@".to_owned()
-                + String::from_iter(repeat('a').take(MAX_MAILBOX_LEN - 4)).as_str())
+                + String::from_iter(repeat_n('a', MAX_MAILBOX_LEN - 4)).as_str())
             .as_str()
         )
     );

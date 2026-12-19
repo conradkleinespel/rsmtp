@@ -28,7 +28,7 @@ use std::str::FromStr;
 pub fn get_subdomain(s: &str) -> Option<&str> {
     let mut i = 0;
     let mut len = 0;
-    if s.len() > 0 && is_alnum(s.chars().nth(0).unwrap()) {
+    if !s.is_empty() && is_alnum(s.chars().next().unwrap()) {
         i += 1;
         len = i;
         while i < s.len() {
@@ -195,14 +195,11 @@ fn test_get_dot_string() {
 /// Checks whether a character is valid `atext` as described
 /// [in RFC 5322](http://tools.ietf.org/html/rfc5322#section-3.2.3).
 pub fn is_atext(c: char) -> bool {
-    match c {
+    matches!(
+        c,
         '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '-' | '/' | '=' | '?' | '^' | '_'
-        | '`' | '{' | '|' | '}' | '~' => true,
-        'A'..='Z' => true,
-        'a'..='z' => true,
-        '0'..='9' => true,
-        _ => false,
-    }
+            | '`' | '{' | '|' | '}' | '~' | 'A'..='Z' | 'a'..='z' | '0'..='9'
+    )
 }
 
 #[test]
@@ -263,22 +260,15 @@ fn test_is_atext() {
 
 /// Checks if a character is alphanumeric 7 bit ASCII.
 pub fn is_alnum(c: char) -> bool {
-    match c {
-        'A'..='Z' | 'a'..='z' | '0'..='9' => true,
-        _ => false,
-    }
+    matches!(c, 'A'..='Z' | 'a'..='z' | '0'..='9')
 }
 
 #[test]
 fn test_is_alnum() {
-    let mut c = 0;
+    let mut c: u8 = 0;
     while c <= 127 {
-        // Keep separate assertions for each range to get better error messages.
-        if c >= 'A' as u8 && c <= 'Z' as u8 {
-            assert!(is_alnum(c as char));
-        } else if c >= 'a' as u8 && c <= 'z' as u8 {
-            assert!(is_alnum(c as char));
-        } else if c >= '0' as u8 && c <= '9' as u8 {
+        if c.is_ascii_uppercase() || c.is_ascii_lowercase() || c.is_ascii_digit()
+        {
             assert!(is_alnum(c as char));
         } else {
             assert!(!is_alnum(c as char));
@@ -296,7 +286,7 @@ fn test_is_alnum() {
 pub fn get_quoted_string(s: &str) -> Option<&str> {
     let sl = s.len();
     // We need at least "".
-    if sl >= 2 && s.chars().nth(0).unwrap() == '"' {
+    if sl >= 2 && s.starts_with('"') {
         // Length of 1 since we have the opening quote.
         let mut len = 1;
         loop {
@@ -348,10 +338,7 @@ fn test_get_quoted_string() {
 /// Checks whether a character is valid `qtextSMTP` as described
 /// [in RFC 5322](http://tools.ietf.org/html/rfc5322#section-3.2.3).
 pub fn is_qtext_smtp(c: char) -> bool {
-    match c as isize {
-        32..=33 | 35..=91 | 93..=126 => true,
-        _ => false,
-    }
+    matches!(c as isize, 32..=33 | 35..=91 | 93..=126)
 }
 
 #[test]
@@ -393,7 +380,7 @@ fn test_is_quoted_pair_smtp() {
 /// An at-domain is as described
 /// [in RFC 5321](http://tools.ietf.org/html/rfc5321#section-4.1.2).
 pub fn get_at_domain(s: &str) -> Option<&str> {
-    if s.len() > 1 && s.chars().nth(0).unwrap() == '@' {
+    if s.len() > 1 && s.starts_with('@') {
         match get_domain(&s[1..]) {
             Some(d) => Some(&s[..1 + d.len()]),
             None => None,
@@ -422,22 +409,14 @@ pub fn get_source_route(s: &str) -> Option<&str> {
     // The total length we have found for source routes.
     let mut len = 0;
 
-    loop {
-        // Get the current source route.
-        match get_at_domain(&s[len..]) {
-            Some(ad) => {
-                len += ad.len();
-                // Check if another source route is coming, if not, stop looking
-                // for more source routes.
-                if len < s.len() && s.chars().nth(len).unwrap() == ',' {
-                    len += 1;
-                } else {
-                    break;
-                }
-            }
-            None => {
-                break;
-            }
+    while let Some(ad) = get_at_domain(&s[len..]) {
+        len += ad.len();
+        // Check if another source route is coming, if not, stop looking
+        // for more source routes.
+        if len < s.len() && s.chars().nth(len).unwrap() == ',' {
+            len += 1;
+        } else {
+            break;
         }
     }
 
@@ -503,7 +482,7 @@ fn test_get_possible_mailbox_ipv6() {
 /// length. Else return `0`.
 fn get_possible_mailbox_ipv4(ip: &str) -> Option<&str> {
     if ip.len() < 3
-        || ip.chars().nth(0).unwrap() != '['
+        || !ip.starts_with('[')
         || ip.chars().nth(1).unwrap() > '9'
         || ip.chars().nth(1).unwrap() < '0'
     {
