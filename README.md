@@ -1,6 +1,7 @@
 # Rustastic SMTP
 
-`rsmtp` contains utility functions for development of SMTP applications. There are no backwards compatibility guarantees at all.
+`rsmtp` contains utility functions for development of SMTP applications. There
+are no backwards compatibility guarantees at all.
 
 ## License
 
